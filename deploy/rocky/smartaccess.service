@@ -1,0 +1,26 @@
+[Unit]
+Description=SmartAccess UPB
+After=network-online.target postgresql-18.service
+Wants=network-online.target
+Requires=postgresql-18.service
+
+[Service]
+Type=simple
+User=smartaccess
+Group=smartaccess
+WorkingDirectory=/opt/smartaccess
+EnvironmentFile=/etc/smartaccess/backend.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node backend/src/index.ts
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

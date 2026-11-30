@@ -1,0 +1,19 @@
+{
+  "interval": 1000,
+  "seed": "actividad-3.6",
+  "maxPeople": 3,
+  "disconnectEvery": 180,
+  "disconnectTicks": 25,
+  "overflowEvery": 90,
+  "maxPending": 250,
+  "devices": [
+    {
+      "device_id": "SA-DEMO-001",
+      "sensor_id": "SA-DEMO-001",
+      "access_id": "REEMPLAZA_CON_ID_DEL_ACCESO",
+      "building": "demostracion",
+      "profile": "camera",
+      "tokenEnv": "SMARTACCESS_ROCKY_SIM_TOKEN"
+    }
+  ]
+}

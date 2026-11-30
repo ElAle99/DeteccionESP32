@@ -1,0 +1,21 @@
+✔ API, base PostgreSQL, reglas de aforo, Socket.IO, permisos y reportes (1247.4756ms)
+✔ Secuencia bidireccional y lecturas coherentes de cámara e infrarrojo (64.1867ms)
+✔ El contador limita salidas al aforo disponible (0.8215ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5515.6735
+INSTRUMENTATION_STATUS: test=configuracionYCredencialesSeEnvian
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 20.19
+
+OK (2 tests)
+
+
+INSTRUMENTATION_CODE: -1

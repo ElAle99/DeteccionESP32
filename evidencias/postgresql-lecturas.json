@@ -1,0 +1,14 @@
+[
+  {
+    "dispositivo_id": "ESP32-001",
+    "lecturas": 30
+  },
+  {
+    "dispositivo_id": "ESP32-002",
+    "lecturas": 30
+  },
+  {
+    "dispositivo_id": "ESP32-003",
+    "lecturas": 90
+  }
+]

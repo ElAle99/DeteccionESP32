@@ -1,0 +1,26 @@
+node_modules/
+.env
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.log
+postgres-data/
+.idea/
+.test-runtime/
+.firmware-tools/
+firmware/esp32-s3/config.h
+firmware/esp32-s3/camera_pins.h
+web/dist/
+
+vision/.venv/
+vision/__pycache__/
+vision/*.pt
+vision/.runtime/
+
+# Copias locales de la memoria del dispositivo y credenciales.
+firmware/esp32-s3/backups/
+.env.*
+!.env.example

@@ -1,0 +1,14 @@
+{
+  "interval": 1000,
+  "seed": null,
+  "maxPeople": 3,
+  "disconnectEvery": 180,
+  "disconnectTicks": 25,
+  "overflowEvery": 90,
+  "maxPending": 250,
+  "devices": [
+    {"device_id":"ESP32-001","sensor_id":"CAM-001","access_id":"PUERTA-001","building":"ED-A","profile":"camera","interval":500},
+    {"device_id":"ESP32-002","sensor_id":"CAM-002","access_id":"PUERTA-002","building":"ED-A","profile":"camera"},
+    {"device_id":"ESP32-003","sensor_id":"CAM-003","access_id":"PUERTA-003","building":"ED-B","profile":"infrared","interval":2000}
+  ]
+}
