@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     when {
                         !state.initialized -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        state.user == null -> Login(state, model::login)
+                        state.user == null -> Login(state, submit = model::login)
                         else -> Shell(state, model) {
                             if (android.os.Build.VERSION.SDK_INT >= 33 &&
                                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun Login(state: UiState, submit: (String, String, String, Boolean) -> Unit) {
+internal fun Login(state: UiState, configureServer: Boolean = true, submit: (String, String, String, Boolean) -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
@@ -122,8 +122,10 @@ internal fun Login(state: UiState, submit: (String, String, String, Boolean) -> 
                     else Text("Iniciar sesión")
                 }
             }
-            TextButton({ serverEditor = !serverEditor }) { Text("Configurar servidor") }
-            if (serverEditor) Field(endpoint, { endpoint = it }, "URL del servidor", KeyboardType.Uri)
+            if (configureServer) {
+                TextButton({ serverEditor = !serverEditor }) { Text("Configurar servidor") }
+                if (serverEditor) Field(endpoint, { endpoint = it }, "URL del servidor", KeyboardType.Uri)
+            }
         }
     }
 }

@@ -53,7 +53,9 @@ private val profileKey = stringPreferencesKey("profile")
 private val themeKey = stringPreferencesKey("theme")
 private val remindersKey = booleanPreferencesKey("notifications")
 private val buildingKey = stringPreferencesKey("building")
-internal val defaultServer = if (BuildConfig.DEBUG) "http://172.16.1.203:3001" else ""
+private val originKey = stringPreferencesKey("monitoring_origin")
+internal val defaultServer = if (BuildConfig.FLAVOR == "usuario" && BuildConfig.USER_SERVER.isNotBlank())
+    BuildConfig.USER_SERVER else if (BuildConfig.DEBUG) "http://172.16.1.203:3001" else ""
 
 @Entity(tableName = "snapshots")
 data class Snapshot(@PrimaryKey val id: String, val payload: String, val time: Long)
@@ -102,11 +104,13 @@ data class UiState(
     val initialized: Boolean = false, val user: JSONObject? = null, val server: String = defaultServer,
     val dashboard: JSONObject? = null, val building: String = "", val connected: Boolean = false,
     val time: Long = 0, val busy: Boolean = false, val error: String? = null,
-    val theme: String = "Sistema", val notifications: Boolean = true
+    val theme: String = "Sistema", val notifications: Boolean = true,
+    val origin: String = "fisico", val snapshotLive: Boolean = false
 )
 private class ApiFailure(val code: Int, message: String) : Exception(message)
 
 class SmartViewModel(application: Application) : AndroidViewModel(application) {
+    private val userEdition = BuildConfig.FLAVOR == "usuario"
     private val prefs = application.prefs
     private val cache = Room.databaseBuilder(application, Cache::class.java, "smartaccess-cache").build().snapshots()
     private val model = MutableStateFlow(UiState())
@@ -122,11 +126,12 @@ class SmartViewModel(application: Application) : AndroidViewModel(application) {
     private val notificationManager = application.getSystemService(NotificationManager::class.java)
 
     init {
-        notificationManager.createNotificationChannel(NotificationChannel("alerts", "Alertas de aforo", NotificationManager.IMPORTANCE_DEFAULT))
+        if (!userEdition) notificationManager.createNotificationChannel(NotificationChannel("alerts", "Alertas de aforo", NotificationManager.IMPORTANCE_DEFAULT))
         viewModelScope.launch {
             val settings = prefs.data.first()
             model.update { it.copy(server = settings[serverKey] ?: defaultServer, theme = settings[themeKey] ?: "Sistema",
-                notifications = settings[remindersKey] ?: true) }
+                notifications = settings[remindersKey] ?: true,
+                origin = if (userEdition && settings[originKey] == "simulador") "simulador" else "fisico") }
             runCatching {
                 expiry = Instant.parse(settings[expiryKey])
                 if (expiry.isAfter(Instant.now())) {
@@ -221,7 +226,7 @@ class SmartViewModel(application: Application) : AndroidViewModel(application) {
         if (!active) {
             socket?.apply { off(); disconnect() }
             socket = null
-            model.update { it.copy(connected = false) }
+            model.update { it.copy(connected = false, snapshotLive = false) }
         }
     }
 
@@ -231,8 +236,8 @@ class SmartViewModel(application: Application) : AndroidViewModel(application) {
                 .setForceNew(true).setReconnection(true).build()
             socket = IO.socket(URI(model.value.server), options).apply {
                 on(Socket.EVENT_CONNECT) { model.update { it.copy(connected = true) }; refresh.trySend(Unit) }
-                on(Socket.EVENT_DISCONNECT) { model.update { it.copy(connected = false) } }
-                on(Socket.EVENT_CONNECT_ERROR) { model.update { it.copy(connected = false) } }
+                on(Socket.EVENT_DISCONNECT) { model.update { it.copy(connected = false, snapshotLive = false) } }
+                on(Socket.EVENT_CONNECT_ERROR) { model.update { it.copy(connected = false, snapshotLive = false) } }
                 on("cambio") { refresh.trySend(Unit) }
                 connect()
             }
@@ -241,20 +246,38 @@ class SmartViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun cacheId(route: String) = "${model.value.server}|${model.value.user?.optString("id")}|$route"
-    private fun dashboardRoute(building: String) = "api/dashboard" + if (building.isBlank()) "" else "?edificio=$building"
+    private fun dashboardRoute(building: String, origin: String = model.value.origin): String {
+        val params = mutableListOf<String>()
+        if (building.isNotBlank()) params += "edificio=" + android.net.Uri.encode(building)
+        if (userEdition) params += "origen=" + android.net.Uri.encode(origin)
+        return "api/dashboard" + if (params.isEmpty()) "" else params.joinToString("&", prefix = "?")
+    }
     private suspend fun loadSnapshot() {
         if (!allowed("monitoreo")) return
         val building = model.value.building
-        val entry = cache.get(cacheId(dashboardRoute(building))) ?: return
-        if (building == model.value.building && model.value.user != null)
-            model.update { it.copy(dashboard = JSONObject(entry.payload), time = entry.time) }
+        val origin = model.value.origin
+        val currentEpoch = epoch
+        val entry = cache.get(cacheId(dashboardRoute(building, origin))) ?: return
+        if (epoch == currentEpoch && building == model.value.building && origin == model.value.origin &&
+            model.value.user != null && model.value.time <= entry.time)
+            model.update { it.copy(dashboard = JSONObject(entry.payload), time = entry.time, snapshotLive = false) }
     }
 
     fun chooseBuilding(id: String) {
         if (id == model.value.building) return
-        model.update { it.copy(building = id, dashboard = null, time = 0) }
+        model.update { it.copy(building = id, dashboard = null, time = 0, snapshotLive = false) }
         viewModelScope.launch {
             prefs.edit { it[buildingKey] = id }
+            loadSnapshot()
+            refresh.trySend(Unit)
+        }
+    }
+
+    fun chooseOrigin(origin: String) {
+        if (!userEdition || origin !in setOf("fisico", "simulador") || model.value.origin == origin) return
+        model.update { it.copy(origin = origin, building = "", dashboard = null, time = 0, snapshotLive = false, error = null) }
+        viewModelScope.launch {
+            prefs.edit { it[originKey] = origin; it.remove(buildingKey) }
             loadSnapshot()
             refresh.trySend(Unit)
         }
@@ -265,6 +288,7 @@ class SmartViewModel(application: Application) : AndroidViewModel(application) {
         val currentToken = token ?: return
         if (expiry.isBefore(Instant.now())) { clearSession(); return }
         val building = model.value.building
+        val origin = model.value.origin
         try {
             val identity = JSONObject(bytes("GET", "api/perfil").decodeToString())
             if (epoch != currentEpoch || token != currentToken) return
@@ -277,22 +301,25 @@ class SmartViewModel(application: Application) : AndroidViewModel(application) {
                 model.update { it.copy(dashboard = null, connected = false, time = 0) }
                 return
             }
-            val route = dashboardRoute(building)
+            val route = dashboardRoute(building, origin)
             val content = bytes("GET", route).decodeToString()
             val dashboard = JSONObject(content)
-            if (epoch != currentEpoch || token != currentToken || building != model.value.building) return
+            if (epoch != currentEpoch || token != currentToken || building != model.value.building || origin != model.value.origin) return
             val now = System.currentTimeMillis()
             cache.put(Snapshot(cacheId(route), content, now))
-            model.update { if (it.building == building && epoch == currentEpoch) it.copy(dashboard = dashboard, time = now, error = null) else it }
-            alert(dashboard.rows("alertas"))
+            model.update { if (it.building == building && it.origin == origin && epoch == currentEpoch)
+                it.copy(dashboard = dashboard, time = now, error = null, snapshotLive = true,
+                    connected = if (userEdition) socket?.connected() == true else it.connected) else it }
+            if (!userEdition) alert(dashboard.rows("alertas"))
         } catch (e: CancellationException) { throw e }
         catch (e: ApiFailure) {
-            if (epoch != currentEpoch) return
+            if (epoch != currentEpoch || origin != model.value.origin || building != model.value.building) return
             if (e.code == 401) clearSession()
             else if (e.code == 404 && building.isNotBlank() && model.value.building == building) chooseBuilding("")
-            else model.update { it.copy(connected = false, error = e.message) }
+            else model.update { it.copy(connected = false, snapshotLive = false, error = e.message) }
         } catch (e: Exception) {
-            if (epoch == currentEpoch) model.update { it.copy(connected = false, error = message(e)) }
+            if (epoch == currentEpoch && origin == model.value.origin && building == model.value.building)
+                model.update { it.copy(connected = false, snapshotLive = false, error = message(e)) }
         }
     }
 

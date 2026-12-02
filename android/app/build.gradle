@@ -14,8 +14,21 @@ android {
         versionCode 1
         versionName '1.0.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        def userServer = providers.gradleProperty('smartaccessUserServer').orElse('').get()
+        buildConfigField 'String', 'USER_SERVER', groovy.json.JsonOutput.toJson(userServer)
     }
     buildFeatures { compose true; buildConfig true }
+    flavorDimensions 'audience'
+    productFlavors {
+        admin {
+            dimension 'audience'
+        }
+        usuario {
+            dimension 'audience'
+            applicationIdSuffix '.usuario'
+            versionNameSuffix '-usuario'
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
     packaging { resources.excludes += ['META-INF/DEPENDENCIES'] }
